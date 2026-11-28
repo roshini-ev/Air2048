@@ -1,0 +1,359 @@
+.root {
+    -fx-background-color: #faf8ef;
+    -fx-font-family: "Segoe UI", system-ui, sans-serif;
+    -fx-text-fill: #776e65;
+}
+
+.app-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.app-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.game-header {
+    -fx-padding: 0 0 8 0;
+    -fx-border-color: transparent transparent #e4ddd0 transparent;
+    -fx-border-width: 1;
+}
+
+.brand-title {
+    -fx-font-size: 28px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #776e65;
+}
+
+.brand-subtitle {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #8f867d;
+}
+
+.score-card {
+    -fx-background-color: #bbada0;
+    -fx-background-radius: 6;
+    -fx-padding: 6 14 6 14;
+    -fx-min-width: 78;
+    -fx-alignment: center;
+}
+
+.score-label {
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #eee4da;
+}
+
+.score-value {
+    -fx-font-size: 19px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #ffffff;
+}
+
+.score-delta {
+    -fx-font-size: 11px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #4c8c4a;
+}
+
+.btn {
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 8 14 8 14;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.btn-primary {
+    -fx-background-color: #8f7a66;
+    -fx-text-fill: #f9f6f2;
+}
+
+.btn-primary:hover {
+    -fx-background-color: #7f6a56;
+}
+
+.btn-secondary {
+    -fx-background-color: #e6dfd3;
+    -fx-border-color: #d6cec0;
+    -fx-border-width: 1;
+    -fx-text-fill: #6a6158;
+}
+
+.btn-secondary:hover {
+    -fx-background-color: #dcd3c4;
+}
+
+.btn-danger {
+    -fx-background-color: #c94a4a;
+    -fx-text-fill: #ffffff;
+}
+
+.btn-danger:hover {
+    -fx-background-color: #b43e3e;
+}
+
+.panel-card {
+    -fx-background-color: #f3efe6;
+    -fx-background-radius: 8;
+    -fx-border-color: #e2dacb;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 12;
+}
+
+.panel-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #6b6259;
+}
+
+/* Board */
+.board-container {
+    -fx-background-color: #bbada0;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-border-width: 2;
+    -fx-padding: 12;
+}
+
+.board-container-custom {
+    -fx-border-color: #8f7a66;
+}
+
+.grid-cell {
+    -fx-background-color: #cdc1b4;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-border-width: 2;
+}
+
+.grid-cell-candidate {
+    -fx-background-color: #d6e4d2;
+    -fx-border-color: #7ba677;
+}
+
+.grid-cell-target-valid {
+    -fx-background-color: #c3dec0;
+    -fx-border-color: #4c8c4a;
+}
+
+.grid-cell-target-invalid {
+    -fx-background-color: #ebd0ce;
+    -fx-border-color: #c94a4a;
+}
+
+.tile-base {
+    -fx-background-radius: 6;
+    -fx-alignment: center;
+}
+
+.tile-value {
+    -fx-font-weight: 800;
+}
+
+.tile-hovered {
+    -fx-border-color: #8f7a66;
+    -fx-border-radius: 6;
+    -fx-border-width: 2;
+}
+
+.tile-selected {
+    -fx-border-color: #4c8c4a;
+    -fx-border-radius: 6;
+    -fx-border-width: 2.5;
+    -fx-effect: dropshadow(gaussian, rgba(60, 58, 50, 0.24), 8, 0, 0, 3);
+}
+
+.tile-2 { -fx-background-color: #eee4da; }
+.tile-2 .tile-value { -fx-text-fill: #776e65; }
+
+.tile-4 { -fx-background-color: #ede0c8; }
+.tile-4 .tile-value { -fx-text-fill: #776e65; }
+
+.tile-8 { -fx-background-color: #f2b179; }
+.tile-8 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-16 { -fx-background-color: #f59563; }
+.tile-16 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-32 { -fx-background-color: #f67c5f; }
+.tile-32 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-64 { -fx-background-color: #f65e3b; }
+.tile-64 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-128 { -fx-background-color: #edcf72; }
+.tile-128 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-256 { -fx-background-color: #edcc61; }
+.tile-256 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-512 { -fx-background-color: #edc850; }
+.tile-512 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-1024 { -fx-background-color: #edc53f; }
+.tile-1024 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-2048 { -fx-background-color: #edc22e; }
+.tile-2048 .tile-value { -fx-text-fill: #f9f6f2; }
+
+.tile-super { -fx-background-color: #3c3a32; }
+.tile-super .tile-value { -fx-text-fill: #f9f6f2; }
+
+.board-overlay {
+    -fx-background-color: rgba(250, 248, 239, 0.80);
+    -fx-background-radius: 8;
+    -fx-padding: 20;
+    -fx-alignment: center;
+}
+
+.overlay-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-color: #ddd4c5;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 20;
+    -fx-max-width: 300;
+    -fx-alignment: center;
+}
+
+.overlay-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #776e65;
+}
+
+.overlay-desc {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #8f867d;
+    -fx-text-alignment: center;
+}
+
+.feedback-pill {
+    -fx-background-color: #efe9dc;
+    -fx-border-color: #e2dacb;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 5 12 5 12;
+    -fx-font-size: 12px;
+    -fx-text-fill: #776e65;
+}
+
+.feedback-success {
+    -fx-background-color: #e3f0e1;
+    -fx-border-color: #b7d6b3;
+    -fx-text-fill: #356834;
+}
+
+.feedback-danger {
+    -fx-background-color: #f6e1df;
+    -fx-border-color: #deb4b0;
+    -fx-text-fill: #9b3530;
+}
+
+/* Status & Telemetry */
+.status-badge {
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 3 8 3 8;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+}
+
+.status-off {
+    -fx-background-color: #e6dfd3;
+    -fx-text-fill: #776e65;
+}
+
+.status-loading {
+    -fx-background-color: #f4e4c1;
+    -fx-text-fill: #8a5a14;
+}
+
+.status-ready {
+    -fx-background-color: #dcecd9;
+    -fx-text-fill: #356834;
+}
+
+.status-unavailable {
+    -fx-background-color: #f4d8d6;
+    -fx-text-fill: #9b3530;
+}
+
+.camera-viewport {
+    -fx-background-color: #e9e3d7;
+    -fx-background-radius: 6;
+    -fx-border-color: #d6cec0;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+}
+
+.telemetry-box {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 6;
+    -fx-border-color: #e2dacb;
+    -fx-border-radius: 6;
+    -fx-padding: 6 9 6 9;
+}
+
+.state-pill {
+    -fx-background-radius: 4;
+    -fx-padding: 2 7 2 7;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: 700;
+}
+
+.state-idle { -fx-background-color: #e6dfd3; -fx-text-fill: #6a6158; }
+.state-pinching { -fx-background-color: #f5e2c4; -fx-text-fill: #8a5314; }
+.state-dragging { -fx-background-color: #dcecd9; -fx-text-fill: #356834; }
+.state-released { -fx-background-color: #eae4d8; -fx-text-fill: #776e65; }
+
+.mode-tab {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 6;
+    -fx-border-color: #ded6c7;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-padding: 8 10 8 10;
+    -fx-cursor: hand;
+    -fx-alignment: center-left;
+}
+
+.mode-tab:hover {
+    -fx-border-color: #b7aa97;
+}
+
+.mode-tab-active {
+    -fx-background-color: #ede4d4;
+    -fx-border-color: #8f7a66;
+    -fx-border-width: 1.5;
+}
+
+.mode-explanation {
+    -fx-background-color: #faf7f0;
+    -fx-background-radius: 6;
+    -fx-border-color: #e2dacb;
+    -fx-border-radius: 6;
+    -fx-padding: 8 10 8 10;
+}
+
+.check-box {
+    -fx-text-fill: #6b6259;
+    -fx-font-size: 12px;
+}
+
+.muted-text {
+    -fx-text-fill: #8f867d;
+    -fx-font-size: 11.5px;
+}
+
+.mono-text {
+    -fx-font-family: "Consolas", monospace;
+    -fx-text-fill: #6b6259;
+    -fx-font-size: 11.5px;
+}
