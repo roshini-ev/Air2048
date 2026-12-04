@@ -1,5 +1,11 @@
 # Maven build output
 target/
+web-engine/target/
+
+# Web build & dependencies
+web/node_modules/
+web/dist/
+web/public/mediapipe/wasm/
 
 # Logs
 *.log

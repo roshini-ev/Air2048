@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
@@ -30,7 +31,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
-public final class CameraPanelView extends VBox {
+public final class CameraPanelView extends StackPane {
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
             {0, 5}, {5, 6}, {6, 7}, {7, 8},
@@ -40,15 +41,19 @@ public final class CameraPanelView extends VBox {
             {0, 17}
     };
 
-    private final Label statusBadge = new Label("Off");
     private final ImageView videoView = new ImageView();
     private final Canvas overlayCanvas = new Canvas();
-    private final VBox placeholderBox = new VBox(8);
-    private final ProgressIndicator spinner = new ProgressIndicator();
-    private final Label placeholderTitle = new Label();
-    private final Label placeholderHint = new Label();
-    private final Button toggleCameraBtn = new Button("Enable Camera");
+    private final Region scrimOverlay = new Region();
+    private final Rectangle clip = new Rectangle();
 
+    // Bottom floating status banner shown only when camera is not active
+    private final ProgressIndicator spinner = new ProgressIndicator();
+    private final Label statusMessageLabel = new Label();
+    private final Button quickActionBtn = new Button("Enable Camera");
+    private final HBox bottomStatusBar = new HBox(10);
+
+    // Collapsible AR settings & telemetry popover
+    private final Label statusBadge = new Label("Off");
     private final Label gestureStatePill = new Label("IDLE");
     private final Label pinchValueLabel = new Label("Off");
     private final Region pinchMeterFill = new Region();
@@ -59,13 +64,12 @@ public final class CameraPanelView extends VBox {
             layoutPinchMeter();
         }
     };
-    private final StackPane viewport;
-
     private final Slider thresholdSlider = new Slider(0.025, 0.110, 0.055);
     private final Label thresholdValLabel = new Label("0.055");
     private final Slider smoothingSlider = new Slider(0.10, 0.80, 0.35);
     private final Label smoothingValLabel = new Label("35%");
     private final CheckBox mirrorCheck = new CheckBox("Mirror webcam");
+    private final VBox settingsPopover = new VBox(10);
 
     private WritableImage writableImage;
     private PixelBuffer<ByteBuffer> pixelBuffer;
@@ -73,6 +77,7 @@ public final class CameraPanelView extends VBox {
     private int imageWidth = 0;
     private int imageHeight = 0;
     private double pinchFillRatio = 0.0;
+    private Boolean lastPinchFillStyle = null;
 
     private CameraStatus currentStatus = CameraStatus.OFF;
 
@@ -84,91 +89,29 @@ public final class CameraPanelView extends VBox {
             Consumer<Double> onSmoothingChange,
             Consumer<Boolean> onMirrorChange
     ) {
-        getStyleClass().add("panel-card");
-        setSpacing(7);
+        getStyleClass().add("ar-camera-stage");
+        setMinSize(0, 0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
-        Label title = new Label("Camera");
-        title.getStyleClass().add("panel-title");
-
-        Region headerSpacer = new Region();
-        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
-
-        statusBadge.getStyleClass().addAll("status-badge", "status-off");
-        HBox header = new HBox(8, title, headerSpacer, statusBadge);
-        header.setAlignment(Pos.CENTER_LEFT);
-
-        // Camera preview box (4:3 aspect) — unmanaged media nodes prevent parent-child sizing loops
+        // Full-screen unmanaged media nodes avoid parent-child sizing loops
         videoView.setPreserveRatio(true);
         videoView.setManaged(false);
-        videoView.setFitWidth(280);
-        videoView.setFitHeight(152);
+        videoView.setVisible(false);
 
         overlayCanvas.setManaged(false);
-        overlayCanvas.setWidth(280);
-        overlayCanvas.setHeight(152);
         overlayCanvas.setMouseTransparent(true);
+        overlayCanvas.setVisible(false);
 
-        spinner.setMaxSize(24, 24);
-        placeholderTitle.setWrapText(true);
-        placeholderTitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b6259; -fx-text-alignment: center;");
-        placeholderHint.setWrapText(true);
-        placeholderHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #8f867d; -fx-text-alignment: center;");
+        scrimOverlay.getStyleClass().add("ar-scrim");
+        scrimOverlay.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        scrimOverlay.setMouseTransparent(true);
 
-        placeholderBox.setAlignment(Pos.CENTER);
-        placeholderBox.setMinWidth(0);
-        placeholderBox.setStyle("-fx-background-color: #ebe5d9; -fx-padding: 14;");
-        placeholderBox.getChildren().addAll(spinner, placeholderTitle, placeholderHint);
-
-        Rectangle clip = new Rectangle();
-        clip.setArcWidth(10);
-        clip.setArcHeight(10);
-
-        viewport = new StackPane(videoView, overlayCanvas, placeholderBox) {
-            @Override
-            protected void layoutChildren() {
-                super.layoutChildren();
-                Insets insets = getInsets();
-                double left = insets.getLeft();
-                double top = insets.getTop();
-                double contentW = Math.max(1.0, getWidth() - left - insets.getRight());
-                double contentH = Math.max(1.0, getHeight() - top - insets.getBottom());
-
-                double aspect = (imageWidth > 0 && imageHeight > 0)
-                        ? (double) imageWidth / imageHeight
-                        : (4.0 / 3.0);
-
-                double drawW = Math.min(contentW, contentH * aspect);
-                double drawH = drawW / aspect;
-                double drawX = left + (contentW - drawW) * 0.5;
-                double drawY = top + (contentH - drawH) * 0.5;
-
-                videoView.setFitWidth(drawW);
-                videoView.setFitHeight(drawH);
-                videoView.relocate(drawX, drawY);
-
-                if (Math.abs(overlayCanvas.getWidth() - drawW) > 0.5
-                        || Math.abs(overlayCanvas.getHeight() - drawH) > 0.5) {
-                    overlayCanvas.setWidth(drawW);
-                    overlayCanvas.setHeight(drawH);
-                }
-                overlayCanvas.relocate(drawX, drawY);
-
-                clip.setWidth(getWidth());
-                clip.setHeight(getHeight());
-            }
-        };
-        viewport.getStyleClass().add("camera-viewport");
-        viewport.setMinWidth(0);
-        viewport.setPrefWidth(0);
-        viewport.setMinHeight(145);
-        viewport.setPrefHeight(152);
-        viewport.setMaxHeight(160);
-        viewport.setClip(clip);
-
-        toggleCameraBtn.getStyleClass().addAll("btn", "btn-primary");
-        toggleCameraBtn.setMaxWidth(Double.MAX_VALUE);
-        toggleCameraBtn.setFocusTraversable(false);
-        toggleCameraBtn.setOnAction(e -> {
+        spinner.setMaxSize(18, 18);
+        spinner.setPrefSize(18, 18);
+        statusMessageLabel.getStyleClass().add("ar-status-text");
+        quickActionBtn.getStyleClass().addAll("ar-btn", "ar-btn-accent");
+        quickActionBtn.setFocusTraversable(false);
+        quickActionBtn.setOnAction(e -> {
             if (currentStatus == CameraStatus.READY || currentStatus == CameraStatus.LOADING) {
                 onDisableCamera.run();
             } else {
@@ -176,46 +119,80 @@ public final class CameraPanelView extends VBox {
             }
         });
 
-        // Telemetry row
+        bottomStatusBar.getStyleClass().add("ar-bottom-pill");
+        bottomStatusBar.setAlignment(Pos.CENTER);
+        bottomStatusBar.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        bottomStatusBar.getChildren().addAll(spinner, statusMessageLabel, quickActionBtn);
+        StackPane.setAlignment(bottomStatusBar, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(bottomStatusBar, new Insets(0, 16, 18, 16));
+
+        setClip(clip);
+        getChildren().addAll(videoView, overlayCanvas, scrimOverlay, bottomStatusBar);
+
+        buildSettingsPopover(initialSettings, onThresholdChange, onSmoothingChange, onMirrorChange);
+        setStatus(CameraStatus.OFF, "");
+    }
+
+    private void buildSettingsPopover(
+            GameSettings initialSettings,
+            Consumer<Double> onThresholdChange,
+            Consumer<Double> onSmoothingChange,
+            Consumer<Boolean> onMirrorChange
+    ) {
+        settingsPopover.getStyleClass().add("ar-popover");
+        settingsPopover.setMinWidth(265);
+        settingsPopover.setPrefWidth(275);
+        settingsPopover.setMaxWidth(285);
+        settingsPopover.setMaxHeight(Region.USE_PREF_SIZE);
+        settingsPopover.setVisible(false);
+        settingsPopover.setManaged(false);
+
+        Label title = new Label("AR Camera & Gestures");
+        title.getStyleClass().add("ar-popover-title");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        statusBadge.getStyleClass().addAll("status-badge", "status-off");
+        HBox header = new HBox(8, title, spacer, statusBadge);
+        header.setAlignment(Pos.CENTER_LEFT);
+
         Label stateCaption = new Label("State");
-        stateCaption.getStyleClass().add("muted-text");
+        stateCaption.getStyleClass().add("ar-muted-text");
         gestureStatePill.getStyleClass().addAll("state-pill", "state-idle");
         VBox stateBox = new VBox(4, stateCaption, gestureStatePill);
-        stateBox.getStyleClass().add("telemetry-box");
-        stateBox.setMinWidth(88);
+        stateBox.getStyleClass().add("ar-telemetry-box");
+        stateBox.setMinWidth(82);
 
         Label pinchCaption = new Label("Pinch");
-        pinchCaption.getStyleClass().add("muted-text");
-        pinchValueLabel.getStyleClass().add("mono-text");
+        pinchCaption.getStyleClass().add("ar-muted-text");
+        pinchValueLabel.getStyleClass().add("ar-mono-text");
         Region pinchSpacer = new Region();
         HBox.setHgrow(pinchSpacer, Priority.ALWAYS);
         HBox pinchHeader = new HBox(6, pinchCaption, pinchSpacer, pinchValueLabel);
 
         pinchMeterPane.setMinWidth(0);
         pinchMeterPane.setPrefWidth(0);
-        pinchMeterPane.setMinHeight(8);
-        pinchMeterPane.setPrefHeight(8);
-        pinchMeterPane.setMaxHeight(8);
-        pinchMeterPane.setStyle("-fx-background-color: #e6dfd3; -fx-background-radius: 4;");
+        pinchMeterPane.setMinHeight(7);
+        pinchMeterPane.setPrefHeight(7);
+        pinchMeterPane.setMaxHeight(7);
+        pinchMeterPane.setStyle("-fx-background-color: rgba(255,255,255,0.18); -fx-background-radius: 4;");
 
         pinchMeterFill.setManaged(false);
-        pinchMeterFill.setStyle("-fx-background-color: #8f7a66; -fx-background-radius: 4;");
+        pinchMeterFill.setStyle("-fx-background-color: #d6cfc7; -fx-background-radius: 4;");
 
         pinchThresholdMarker.setManaged(false);
-        pinchThresholdMarker.setStyle("-fx-background-color: #c97a2b;");
+        pinchThresholdMarker.setStyle("-fx-background-color: #f5b942;");
 
         VBox pinchBox = new VBox(6, pinchHeader, pinchMeterPane);
-        pinchBox.getStyleClass().add("telemetry-box");
+        pinchBox.getStyleClass().add("ar-telemetry-box");
         HBox.setHgrow(pinchBox, Priority.ALWAYS);
 
         HBox telemetryRow = new HBox(8, stateBox, pinchBox);
 
-        // Settings sliders
         thresholdSlider.setValue(initialSettings.pinchThreshold());
         thresholdSlider.setBlockIncrement(0.005);
         thresholdSlider.setFocusTraversable(false);
         thresholdValLabel.setText(String.format("%.3f", initialSettings.pinchThreshold()));
-        thresholdValLabel.getStyleClass().add("mono-text");
+        thresholdValLabel.getStyleClass().add("ar-mono-text");
         thresholdSlider.valueProperty().addListener((obs, oldV, newV) -> {
             double val = Math.round(newV.doubleValue() * 200.0) / 200.0;
             thresholdValLabel.setText(String.format("%.3f", val));
@@ -227,7 +204,7 @@ public final class CameraPanelView extends VBox {
         smoothingSlider.setBlockIncrement(0.05);
         smoothingSlider.setFocusTraversable(false);
         smoothingValLabel.setText(Math.round(initialSettings.cursorSmoothing() * 100) + "%");
-        smoothingValLabel.getStyleClass().add("mono-text");
+        smoothingValLabel.getStyleClass().add("ar-mono-text");
         smoothingSlider.valueProperty().addListener((obs, oldV, newV) -> {
             double val = Math.round(newV.doubleValue() * 20.0) / 20.0;
             smoothingValLabel.setText(Math.round(val * 100) + "%");
@@ -236,24 +213,63 @@ public final class CameraPanelView extends VBox {
 
         mirrorCheck.setSelected(initialSettings.mirrorCamera());
         mirrorCheck.setFocusTraversable(false);
+        mirrorCheck.getStyleClass().add("ar-check-box");
         mirrorCheck.setOnAction(e -> onMirrorChange.accept(mirrorCheck.isSelected()));
 
-        VBox thresholdCol = sliderBlock("Threshold", thresholdValLabel, thresholdSlider);
-        VBox smoothingCol = sliderBlock("Smoothing", smoothingValLabel, smoothingSlider);
-        HBox.setHgrow(thresholdCol, Priority.ALWAYS);
-        HBox.setHgrow(smoothingCol, Priority.ALWAYS);
-        HBox slidersRow = new HBox(10, thresholdCol, smoothingCol);
+        settingsPopover.getChildren().addAll(
+                header,
+                telemetryRow,
+                sliderBlock("Pinch Threshold", thresholdValLabel, thresholdSlider),
+                sliderBlock("Cursor Smoothing", smoothingValLabel, smoothingSlider),
+                mirrorCheck
+        );
+    }
 
-        VBox settingsGroup = new VBox(6, slidersRow, mirrorCheck);
-        settingsGroup.setStyle("-fx-border-color: #e2dacb transparent transparent transparent; -fx-padding: 6 0 0 0;");
+    public VBox getSettingsPopover() {
+        return settingsPopover;
+    }
 
-        getChildren().addAll(header, viewport, toggleCameraBtn, telemetryRow, settingsGroup);
-        setStatus(CameraStatus.OFF, "");
+    public void addExtraSettingNode(Node node) {
+        settingsPopover.getChildren().add(node);
+    }
+
+    @Override
+    protected void layoutChildren() {
+        super.layoutChildren();
+        double w = getWidth();
+        double h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+
+        double aspect = (imageWidth > 0 && imageHeight > 0)
+                ? (double) imageWidth / imageHeight
+                : (4.0 / 3.0);
+
+        // Cover-fill full window without distorting camera aspect ratio
+        double drawW = Math.max(w, h * aspect);
+        double drawH = drawW / aspect;
+        double drawX = (w - drawW) * 0.5;
+        double drawY = (h - drawH) * 0.5;
+
+        videoView.setFitWidth(drawW);
+        videoView.setFitHeight(drawH);
+        videoView.relocate(drawX, drawY);
+
+        if (Math.abs(overlayCanvas.getWidth() - drawW) > 0.5
+                || Math.abs(overlayCanvas.getHeight() - drawH) > 0.5) {
+            overlayCanvas.setWidth(drawW);
+            overlayCanvas.setHeight(drawH);
+        }
+        overlayCanvas.relocate(drawX, drawY);
+
+        clip.setWidth(w);
+        clip.setHeight(h);
     }
 
     private VBox sliderBlock(String label, Label valueLabel, Slider slider) {
         Label left = new Label(label);
-        left.getStyleClass().add("muted-text");
+        left.getStyleClass().add("ar-muted-text");
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
         HBox row = new HBox(6, left, sp, valueLabel);
@@ -284,42 +300,39 @@ public final class CameraPanelView extends VBox {
             case UNAVAILABLE -> "status-unavailable";
         });
 
-        toggleCameraBtn.getStyleClass().removeAll("btn-primary", "btn-danger");
-        if (status == CameraStatus.READY || status == CameraStatus.LOADING) {
-            toggleCameraBtn.setText("Disable Camera");
-            toggleCameraBtn.getStyleClass().add("btn-danger");
-        } else if (status == CameraStatus.UNAVAILABLE) {
-            toggleCameraBtn.setText("Retry Camera");
-            toggleCameraBtn.getStyleClass().add("btn-primary");
-        } else {
-            toggleCameraBtn.setText("Enable Camera");
-            toggleCameraBtn.getStyleClass().add("btn-primary");
-        }
+        boolean isReady = status == CameraStatus.READY;
+        videoView.setVisible(isReady);
+        overlayCanvas.setVisible(isReady);
 
-        boolean showPlaceholder = status != CameraStatus.READY;
-        placeholderBox.setVisible(showPlaceholder);
+        bottomStatusBar.setVisible(!isReady);
+        bottomStatusBar.setManaged(!isReady);
+
         spinner.setVisible(status == CameraStatus.LOADING);
         spinner.setManaged(status == CameraStatus.LOADING);
 
         switch (status) {
             case OFF -> {
-                placeholderTitle.setText("Camera is off.");
-                placeholderHint.setText("Enable to play with hand gestures.");
+                statusMessageLabel.setText("Camera off · Play with keyboard/mouse or enable AR camera");
+                quickActionBtn.setText("Enable Camera");
+                quickActionBtn.setVisible(true);
+                quickActionBtn.setManaged(true);
+                pinchValueLabel.setText("Off");
                 clearFrame();
             }
             case LOADING -> {
-                placeholderTitle.setText("Starting camera...");
-                placeholderHint.setText("Loading hand tracking.");
+                statusMessageLabel.setText("Starting AR camera & hand tracking...");
+                quickActionBtn.setVisible(false);
+                quickActionBtn.setManaged(false);
             }
-            case READY -> {
-                placeholderTitle.setText("");
-                placeholderHint.setText("");
-            }
+            case READY -> statusMessageLabel.setText("");
             case UNAVAILABLE -> {
-                placeholderTitle.setText(errorMessage != null && !errorMessage.isBlank()
+                statusMessageLabel.setText(errorMessage != null && !errorMessage.isBlank()
                         ? errorMessage
-                        : "Camera unavailable.");
-                placeholderHint.setText("Keyboard and mouse controls remain active.");
+                        : "Camera unavailable · Keyboard and mouse remain active.");
+                quickActionBtn.setText("Retry Camera");
+                quickActionBtn.setVisible(true);
+                quickActionBtn.setManaged(true);
+                pinchValueLabel.setText("Unavailable");
                 clearFrame();
             }
         }
@@ -332,22 +345,27 @@ public final class CameraPanelView extends VBox {
     }
 
     public void renderFrame(HandTrackingFrame frame, double pinchThreshold) {
-        if (currentStatus != CameraStatus.READY) return;
+        if (currentStatus != CameraStatus.READY || frame == null) return;
 
-        ensureImageBuffer(frame.width(), frame.height());
-        pixelByteBuffer.clear();
-        pixelByteBuffer.put(frame.bgraPixels());
-        pixelByteBuffer.flip();
-        pixelBuffer.updateBuffer(pb -> null);
+        if (frame.hasNewPreview() && frame.bgraPixels() != null) {
+            ensureImageBuffer(frame.width(), frame.height());
+            pixelByteBuffer.clear();
+            pixelByteBuffer.put(frame.bgraPixels());
+            pixelByteBuffer.flip();
+            pixelBuffer.updateBuffer(pb -> null);
+        }
 
         boolean isPinching = frame.hasHand() && frame.pinchDistance() <= pinchThreshold;
         drawLandmarks(frame.landmarks(), frame.hasHand(), isPinching);
 
         if (frame.hasHand() && Double.isFinite(frame.pinchDistance())) {
             pinchFillRatio = Math.max(0.0, Math.min(1.0, 1.0 - Math.min(frame.pinchDistance(), 0.18) / 0.18));
-            pinchMeterFill.setStyle(isPinching
-                    ? "-fx-background-color: #4c8c4a; -fx-background-radius: 4;"
-                    : "-fx-background-color: #8f7a66; -fx-background-radius: 4;");
+            if (lastPinchFillStyle == null || lastPinchFillStyle != isPinching) {
+                lastPinchFillStyle = isPinching;
+                pinchMeterFill.setStyle(isPinching
+                        ? "-fx-background-color: #5ad86a; -fx-background-radius: 4;"
+                        : "-fx-background-color: #d6cfc7; -fx-background-radius: 4;");
+            }
             pinchValueLabel.setText(String.format("%.3f", frame.pinchDistance()));
         } else {
             pinchFillRatio = 0.0;
@@ -366,7 +384,7 @@ public final class CameraPanelView extends VBox {
         pixelBuffer = new PixelBuffer<>(w, h, pixelByteBuffer, PixelFormat.getByteBgraPreInstance());
         writableImage = new WritableImage(pixelBuffer);
         videoView.setImage(writableImage);
-        viewport.requestLayout();
+        requestLayout();
     }
 
     private void drawLandmarks(List<HandPoint> landmarks, boolean hasHand, boolean isPinching) {
@@ -379,8 +397,8 @@ public final class CameraPanelView extends VBox {
             return;
         }
 
-        gc.setLineWidth(1.5);
-        gc.setStroke(isPinching ? Color.rgb(120, 210, 120, 0.85) : Color.rgb(255, 255, 255, 0.72));
+        gc.setLineWidth(1.6);
+        gc.setStroke(isPinching ? Color.rgb(90, 216, 106, 0.85) : Color.rgb(255, 255, 255, 0.55));
 
         for (int[] conn : HAND_CONNECTIONS) {
             HandPoint a = landmarks.get(conn[0]);
@@ -388,36 +406,36 @@ public final class CameraPanelView extends VBox {
             gc.strokeLine(a.x() * w, a.y() * h, b.x() * w, b.y() * h);
         }
 
-        gc.setFill(Color.rgb(255, 255, 255, 0.85));
+        gc.setFill(Color.rgb(255, 255, 255, 0.80));
         for (int i = 0; i < landmarks.size(); i++) {
             if (i == 4 || i == 8) continue;
             HandPoint pt = landmarks.get(i);
-            gc.fillOval(pt.x() * w - 2.2, pt.y() * h - 2.2, 4.4, 4.4);
+            gc.fillOval(pt.x() * w - 2.0, pt.y() * h - 2.0, 4.0, 4.0);
         }
 
         HandPoint thumb = landmarks.get(4);
         HandPoint index = landmarks.get(8);
 
         gc.save();
-        gc.setLineWidth(isPinching ? 2.5 : 1.5);
+        gc.setLineWidth(isPinching ? 2.4 : 1.5);
         if (!isPinching) {
             gc.setLineDashes(3, 3);
         }
-        gc.setStroke(isPinching ? Color.web("#66bb6a") : Color.web("#f59563"));
+        gc.setStroke(isPinching ? Color.rgb(90, 216, 106) : Color.rgb(245, 165, 92));
         gc.strokeLine(thumb.x() * w, thumb.y() * h, index.x() * w, index.y() * h);
         gc.restore();
 
-        drawTipDot(gc, thumb.x() * w, thumb.y() * h, Color.web("#f59563"));
+        drawTipDot(gc, thumb.x() * w, thumb.y() * h, Color.rgb(245, 165, 92));
         drawTipDot(gc, index.x() * w, index.y() * h,
-                isPinching ? Color.web("#66bb6a") : Color.web("#f9f6f2"));
+                isPinching ? Color.rgb(90, 216, 106) : Color.rgb(255, 255, 255));
     }
 
     private void drawTipDot(GraphicsContext gc, double x, double y, Color color) {
         gc.setFill(color);
-        gc.fillOval(x - 4.5, y - 4.5, 9, 9);
-        gc.setStroke(Color.rgb(40, 35, 30, 0.8));
-        gc.setLineWidth(1.5);
-        gc.strokeOval(x - 4.5, y - 4.5, 9, 9);
+        gc.fillOval(x - 4.0, y - 4.0, 8, 8);
+        gc.setStroke(Color.rgb(0, 0, 0, 0.65));
+        gc.setLineWidth(1.3);
+        gc.strokeOval(x - 4.0, y - 4.0, 8, 8);
     }
 
     private void clearFrame() {
@@ -428,8 +446,5 @@ public final class CameraPanelView extends VBox {
         imageHeight = 0;
         GraphicsContext gc = overlayCanvas.getGraphicsContext2D();
         gc.clearRect(0, 0, overlayCanvas.getWidth(), overlayCanvas.getHeight());
-        pinchFillRatio = 0.0;
-        layoutPinchMeter();
-        pinchValueLabel.setText("Off");
     }
 }

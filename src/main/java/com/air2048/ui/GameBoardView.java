@@ -92,7 +92,9 @@ public final class GameBoardView extends VBox {
         this.onPinchDragMove = onPinchDragMove;
 
         setAlignment(Pos.TOP_CENTER);
-        setSpacing(12);
+        setSpacing(10);
+        setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        setPickOnBounds(false);
 
         gridBgPane.setPrefSize(BOARD_INNER_SIZE, BOARD_INNER_SIZE);
         gridBgPane.setMinSize(BOARD_INNER_SIZE, BOARD_INNER_SIZE);
@@ -212,13 +214,20 @@ public final class GameBoardView extends VBox {
 
         gridRoot.setOnMouseDragged(e -> {
             if (!mouseActive || currentMode != GameMode.PINCH_DRAG) return;
-            double dx = e.getSceneX() - mouseStartX;
-            double dy = e.getSceneY() - mouseStartY;
+            double sceneDx = e.getSceneX() - mouseStartX;
+            double sceneDy = e.getSceneY() - mouseStartY;
+            Bounds bounds = gridRoot.localToScene(gridRoot.getBoundsInLocal());
+            double sceneStep = (bounds != null && bounds.getWidth() > 0)
+                    ? bounds.getWidth() / GameState.GRID_SIZE
+                    : CELL_STEP;
+            double scale = Math.max(0.2, sceneStep / CELL_STEP);
+            double localDx = sceneDx / scale;
+            double localDy = sceneDy / scale;
             double limit = CELL_STEP * 1.05;
-            double clampedDx = Math.max(-limit, Math.min(limit, dx));
-            double clampedDy = Math.max(-limit, Math.min(limit, dy));
+            double clampedDx = Math.max(-limit, Math.min(limit, localDx));
+            double clampedDy = Math.max(-limit, Math.min(limit, localDy));
             GestureController.DragTarget target = GestureController.resolveDragTargetCell(
-                    mouseFromRow, mouseFromCol, dx, dy, CELL_STEP, 0.38);
+                    mouseFromRow, mouseFromCol, sceneDx, sceneDy, sceneStep, 0.38);
             mouseDrag = new DragPreview(mouseFromRow, mouseFromCol, clampedDx, clampedDy, target);
             refreshInteractionHighlights();
         });
@@ -228,10 +237,14 @@ public final class GameBoardView extends VBox {
             mouseActive = false;
             double dx = e.getSceneX() - mouseStartX;
             double dy = e.getSceneY() - mouseStartY;
+            Bounds bounds = gridRoot.localToScene(gridRoot.getBoundsInLocal());
+            double sceneStep = (bounds != null && bounds.getWidth() > 0)
+                    ? bounds.getWidth() / GameState.GRID_SIZE
+                    : CELL_STEP;
 
             if (currentMode == GameMode.PINCH_DRAG) {
                 GestureController.DragTarget target = GestureController.resolveDragTargetCell(
-                        mouseFromRow, mouseFromCol, dx, dy, CELL_STEP, 0.38);
+                        mouseFromRow, mouseFromCol, dx, dy, sceneStep, 0.38);
                 mouseDrag = null;
                 refreshInteractionHighlights();
                 if (target != null) {
@@ -416,8 +429,11 @@ public final class GameBoardView extends VBox {
             if (isSelected) {
                 node.getStyleClass().add("tile-selected");
                 node.toFront();
-                node.setTranslateX(baseX + activeDrag.dx());
-                node.setTranslateY(baseY + activeDrag.dy());
+                double scale = Math.max(0.2, gridRoot.getLocalToSceneTransform().getMxx());
+                double dragOffsetX = (activeDrag == handDrag) ? activeDrag.dx() / scale : activeDrag.dx();
+                double dragOffsetY = (activeDrag == handDrag) ? activeDrag.dy() / scale : activeDrag.dy();
+                node.setTranslateX(baseX + dragOffsetX);
+                node.setTranslateY(baseY + dragOffsetY);
             } else {
                 if (isHovered) {
                     node.getStyleClass().add("tile-hovered");

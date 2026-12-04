@@ -25,11 +25,9 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -48,7 +46,8 @@ public final class Air2048App extends Application {
     private GameBoardView.CellCoord activeHandGrab = null;
     private String lastHoverKey = "";
 
-    private final AtomicReference<HandTrackingFrame> latestFrameRef = new AtomicReference<>();
+    private final AtomicReference<HandTrackingFrame> latestPreviewRef = new AtomicReference<>();
+    private final AtomicReference<HandTrackingFrame> latestTrackingRef = new AtomicReference<>();
     private final AtomicBoolean frameUiScheduled = new AtomicBoolean(false);
 
     private GameHeaderView headerView;
@@ -56,6 +55,7 @@ public final class Air2048App extends Application {
     private CameraPanelView cameraPanelView;
     private ModeSelectorView modeSelectorView;
     private HandCursorOverlay cursorOverlay;
+    private VBox settingsPopover;
     private Scene mainScene;
 
     @Override
@@ -67,7 +67,19 @@ public final class Air2048App extends Application {
                 settings.mode(), settings.pinchThreshold(), settings.openHandSwipe());
         webcamService.setMirrorCamera(settings.mirrorCamera());
 
-        headerView = new GameHeaderView(this::handleUndo, this::handleRestart);
+        modeSelectorView = new ModeSelectorView(
+                settings.mode(),
+                settings.openHandSwipe(),
+                this::onModeChanged,
+                this::onOpenHandSwipeChanged
+        );
+        headerView = new GameHeaderView(
+                modeSelectorView,
+                this::handleUndo,
+                this::handleRestart,
+                this::toggleCamera,
+                this::toggleSettingsPopover
+        );
         boardView = new GameBoardView(
                 engine,
                 dir -> handleSwipeMove(dir, null),
@@ -84,40 +96,45 @@ public final class Air2048App extends Application {
                 this::onCursorSmoothingChanged,
                 this::onMirrorCameraChanged
         );
-        modeSelectorView = new ModeSelectorView(
-                settings.mode(),
-                settings.openHandSwipe(),
-                this::onModeChanged,
-                this::onOpenHandSwipeChanged
-        );
+        cameraPanelView.addExtraSettingNode(modeSelectorView.getOpenHandCheck());
+        cameraPanelView.addExtraSettingNode(modeSelectorView.getHintLabel());
+
+        settingsPopover = cameraPanelView.getSettingsPopover();
         cursorOverlay = new HandCursorOverlay();
 
-        VBox sideColumn = new VBox(12, cameraPanelView, modeSelectorView);
-        sideColumn.setMinWidth(290);
-        sideColumn.setPrefWidth(315);
-        sideColumn.setMaxWidth(340);
+        headerView.setMaxHeight(Region.USE_PREF_SIZE);
+        StackPane.setAlignment(headerView, Pos.TOP_CENTER);
+        StackPane.setMargin(headerView, new Insets(14, 18, 0, 18));
 
-        HBox workspace = new HBox(20, boardView, sideColumn);
-        workspace.setAlignment(Pos.TOP_CENTER);
-        HBox.setHgrow(sideColumn, Priority.SOMETIMES);
+        StackPane.setAlignment(boardView, Pos.CENTER);
+        StackPane.setMargin(boardView, new Insets(34, 16, 26, 16));
 
-        VBox container = new VBox(12, headerView, workspace);
-        container.setMaxWidth(820);
-        container.setPadding(new Insets(12, 18, 16, 18));
-        container.setAlignment(Pos.TOP_CENTER);
+        StackPane.setAlignment(settingsPopover, Pos.TOP_RIGHT);
+        StackPane.setMargin(settingsPopover, new Insets(68, 18, 0, 18));
 
-        StackPane centeringPane = new StackPane(container);
-        centeringPane.setAlignment(Pos.TOP_CENTER);
-
-        ScrollPane scrollPane = new ScrollPane(centeringPane);
-        scrollPane.setFitToWidth(true);
-        scrollPane.getStyleClass().add("app-scroll");
-
-        StackPane root = new StackPane(scrollPane, cursorOverlay);
+        // Layered Snapchat-style AR view: full-screen camera bottom, floating board & HUD above, hand cursor top
+        StackPane root = new StackPane(cameraPanelView, boardView, headerView, settingsPopover, cursorOverlay);
         cursorOverlay.widthProperty().bind(root.widthProperty());
         cursorOverlay.heightProperty().bind(root.heightProperty());
 
-        mainScene = new Scene(root, 860, 690);
+        root.widthProperty().addListener((obs, o, n) -> updateFloatingBoardScale(root.getWidth(), root.getHeight()));
+        root.heightProperty().addListener((obs, o, n) -> updateFloatingBoardScale(root.getWidth(), root.getHeight()));
+
+        // Close settings popover when clicking elsewhere on the AR canvas
+        root.setOnMousePressed(e -> {
+            if (settingsPopover.isVisible()) {
+                var target = e.getTarget();
+                if (target instanceof javafx.scene.Node node
+                        && !isDescendant(node, settingsPopover)
+                        && !isDescendant(node, headerView.getSettingsButton())) {
+                    settingsPopover.setVisible(false);
+                    settingsPopover.setManaged(false);
+                    headerView.getSettingsButton().setSelected(false);
+                }
+            }
+        });
+
+        mainScene = new Scene(root, 960, 720);
         var cssUrl = getClass().getResource("/styles/air2048.css");
         if (cssUrl != null) {
             mainScene.getStylesheets().add(cssUrl.toExternalForm());
@@ -126,12 +143,47 @@ public final class Air2048App extends Application {
         mainScene.addEventFilter(KeyEvent.KEY_PRESSED, this::handleKeyPressed);
 
         syncAllViews();
+        headerView.updateCameraStatus(CameraStatus.OFF);
 
         stage.setTitle("Air 2048");
-        stage.setMinWidth(800);
-        stage.setMinHeight(600);
+        stage.setMinWidth(680);
+        stage.setMinHeight(560);
         stage.setScene(mainScene);
         stage.show();
+        updateFloatingBoardScale(root.getWidth(), root.getHeight());
+    }
+
+    private void updateFloatingBoardScale(double width, double height) {
+        if (width <= 0 || height <= 0) return;
+        double scaleX = (width - 48.0) / 460.0;
+        double scaleY = (height - 150.0) / 500.0;
+        double scale = Math.max(0.68, Math.min(1.12, Math.min(scaleX, scaleY)));
+        boardView.setScaleX(scale);
+        boardView.setScaleY(scale);
+    }
+
+    private static boolean isDescendant(javafx.scene.Node node, javafx.scene.Node ancestor) {
+        javafx.scene.Node cur = node;
+        while (cur != null) {
+            if (cur == ancestor) return true;
+            cur = cur.getParent();
+        }
+        return false;
+    }
+
+    private void toggleCamera() {
+        if (cameraStatus == CameraStatus.READY || cameraStatus == CameraStatus.LOADING) {
+            disableCamera();
+        } else {
+            enableCamera();
+        }
+    }
+
+    private void toggleSettingsPopover() {
+        boolean next = !settingsPopover.isVisible();
+        settingsPopover.setVisible(next);
+        settingsPopover.setManaged(next);
+        headerView.getSettingsButton().setSelected(next);
     }
 
     @Override
@@ -238,6 +290,7 @@ public final class Air2048App extends Application {
         boardView.setHoveredCell(null);
         gestureController.reset();
         cameraPanelView.setGestureState(GestureState.IDLE);
+        headerView.updateGestureState(GestureState.IDLE);
         settings = settings.withMode(nextMode);
         persistAndApplySettings();
         modeSelectorView.update(settings.mode(), settings.openHandSwipe());
@@ -279,13 +332,18 @@ public final class Air2048App extends Application {
                 (status, message) -> Platform.runLater(() -> {
                     cameraStatus = status;
                     cameraPanelView.setStatus(status, message);
+                    headerView.updateCameraStatus(status);
                     if (status != CameraStatus.READY) {
                         cursorOverlay.render(false, false, 0, 0, 0, 0, Double.POSITIVE_INFINITY,
                                 settings.pinchThreshold(), GestureState.IDLE);
                     }
                 }),
                 frame -> {
-                    latestFrameRef.set(frame);
+                    if (frame.hasNewPreview()) {
+                        latestPreviewRef.set(frame);
+                    } else {
+                        latestTrackingRef.set(frame);
+                    }
                     if (frameUiScheduled.compareAndSet(false, true)) {
                         Platform.runLater(this::processLatestCameraFrame);
                     }
@@ -295,13 +353,17 @@ public final class Air2048App extends Application {
 
     private void disableCamera() {
         webcamService.stop();
+        latestPreviewRef.set(null);
+        latestTrackingRef.set(null);
         cameraStatus = CameraStatus.OFF;
         smoothedCursor = null;
         activeHandGrab = null;
         lastHoverKey = "";
         gestureController.reset();
         cameraPanelView.setStatus(CameraStatus.OFF, "");
+        headerView.updateCameraStatus(CameraStatus.OFF);
         cameraPanelView.setGestureState(GestureState.IDLE);
+        headerView.updateGestureState(GestureState.IDLE);
         boardView.setHoveredCell(null);
         boardView.setHandDrag(null);
         cursorOverlay.render(false, false, 0, 0, 0, 0, Double.POSITIVE_INFINITY,
@@ -310,12 +372,31 @@ public final class Air2048App extends Application {
 
     private void processLatestCameraFrame() {
         frameUiScheduled.set(false);
-        HandTrackingFrame frame = latestFrameRef.getAndSet(null);
-        if (frame == null || cameraStatus != CameraStatus.READY) {
+        HandTrackingFrame previewFrame = latestPreviewRef.getAndSet(null);
+        HandTrackingFrame trackingFrame = latestTrackingRef.getAndSet(null);
+        if (cameraStatus != CameraStatus.READY) {
             return;
         }
 
-        cameraPanelView.renderFrame(frame, settings.pinchThreshold());
+        HandTrackingFrame frame = trackingFrame != null ? trackingFrame : previewFrame;
+        if (frame == null) {
+            return;
+        }
+
+        HandTrackingFrame renderTarget = (previewFrame != null && trackingFrame != null)
+                ? new HandTrackingFrame(
+                        previewFrame.bgraPixels(),
+                        previewFrame.width(),
+                        previewFrame.height(),
+                        true,
+                        trackingFrame.hasHand(),
+                        trackingFrame.landmarks(),
+                        trackingFrame.pinchDistance(),
+                        trackingFrame.captureFps(),
+                        trackingFrame.captureTimestampNs(),
+                        trackingFrame.inferenceMs())
+                : frame;
+        cameraPanelView.renderFrame(renderTarget, settings.pinchThreshold());
 
         double cursorX = smoothedCursor != null ? smoothedCursor.x() : 0.0;
         double cursorY = smoothedCursor != null ? smoothedCursor.y() : 0.0;
@@ -339,6 +420,7 @@ public final class Air2048App extends Application {
 
         if (step.stateChanged()) {
             cameraPanelView.setGestureState(step.state());
+            headerView.updateGestureState(step.state());
         }
 
         cursorOverlay.render(

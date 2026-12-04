@@ -1,0 +1,16 @@
+target/
+web-engine/target/
+web/node_modules/
+web/dist/
+web/public/mediapipe/wasm/
+.git/
+.github/
+*.log
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+Thumbs.db

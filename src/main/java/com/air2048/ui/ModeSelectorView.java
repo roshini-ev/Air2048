@@ -7,13 +7,10 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
 
-public final class ModeSelectorView extends VBox {
-    private final ToggleButton swipeTab = new ToggleButton();
-    private final ToggleButton pinchDragTab = new ToggleButton();
-    private final Label explanationLabel = new Label();
+public final class ModeSelectorView extends HBox {
+    private final ToggleButton swipeTab = new ToggleButton("Swipe");
+    private final ToggleButton pinchDragTab = new ToggleButton("Pinch & Drag");
     private final CheckBox openHandCheck = new CheckBox("Allow open-hand flicks");
     private final Label hintLabel = new Label();
 
@@ -23,53 +20,36 @@ public final class ModeSelectorView extends VBox {
             Consumer<GameMode> onModeChange,
             Consumer<Boolean> onOpenHandSwipeChange
     ) {
-        getStyleClass().add("panel-card");
-        setSpacing(6);
+        getStyleClass().add("ar-segmented");
+        setAlignment(Pos.CENTER);
+        setSpacing(2);
 
-        Label title = new Label("Game Mode");
-        title.getStyleClass().add("panel-title");
-
-        configureTab(swipeTab, "Gesture Swipe", "Classic 2048");
-        configureTab(pinchDragTab, "Pinch & Drag", "Custom Mode");
-
-        swipeTab.setMaxWidth(Double.MAX_VALUE);
-        pinchDragTab.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(swipeTab, Priority.ALWAYS);
-        HBox.setHgrow(pinchDragTab, Priority.ALWAYS);
-
+        swipeTab.getStyleClass().add("ar-seg-btn");
+        swipeTab.setFocusTraversable(false);
         swipeTab.setOnAction(e -> onModeChange.accept(GameMode.SWIPE));
+
+        pinchDragTab.getStyleClass().add("ar-seg-btn");
+        pinchDragTab.setFocusTraversable(false);
         pinchDragTab.setOnAction(e -> onModeChange.accept(GameMode.PINCH_DRAG));
-
-        HBox tabRow = new HBox(8, swipeTab, pinchDragTab);
-
-        explanationLabel.setWrapText(true);
-        explanationLabel.setStyle("-fx-text-fill: #6b6259; -fx-font-size: 11.5px;");
-        VBox explanationBox = new VBox(explanationLabel);
-        explanationBox.getStyleClass().add("mode-explanation");
 
         openHandCheck.setSelected(initialOpenHandSwipe);
         openHandCheck.setFocusTraversable(false);
+        openHandCheck.getStyleClass().add("ar-check-box");
         openHandCheck.setOnAction(e -> onOpenHandSwipeChange.accept(openHandCheck.isSelected()));
 
         hintLabel.setWrapText(true);
-        hintLabel.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #8f867d;");
+        hintLabel.getStyleClass().add("ar-muted-text");
 
-        getChildren().addAll(title, tabRow, explanationBox, openHandCheck, hintLabel);
+        getChildren().addAll(swipeTab, pinchDragTab);
         update(initialMode, initialOpenHandSwipe);
     }
 
-    private void configureTab(ToggleButton btn, String titleText, String tagText) {
-        btn.getStyleClass().add("mode-tab");
-        btn.setFocusTraversable(false);
-        btn.setAlignment(Pos.CENTER_LEFT);
+    public CheckBox getOpenHandCheck() {
+        return openHandCheck;
+    }
 
-        Label main = new Label(titleText);
-        main.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 700; -fx-text-fill: #5f574f;");
-        Label tag = new Label(tagText);
-        tag.setStyle("-fx-font-size: 11px; -fx-text-fill: #8f867d;");
-
-        VBox content = new VBox(1, main, tag);
-        btn.setGraphic(content);
+    public Label getHintLabel() {
+        return hintLabel;
     }
 
     public void update(GameMode mode, boolean openHandSwipe) {
@@ -77,12 +57,12 @@ public final class ModeSelectorView extends VBox {
         swipeTab.setSelected(isSwipe);
         pinchDragTab.setSelected(!isSwipe);
 
-        swipeTab.getStyleClass().remove("mode-tab-active");
-        pinchDragTab.getStyleClass().remove("mode-tab-active");
+        swipeTab.getStyleClass().remove("ar-seg-btn-active");
+        pinchDragTab.getStyleClass().remove("ar-seg-btn-active");
         if (isSwipe) {
-            swipeTab.getStyleClass().add("mode-tab-active");
+            swipeTab.getStyleClass().add("ar-seg-btn-active");
         } else {
-            pinchDragTab.getStyleClass().add("mode-tab-active");
+            pinchDragTab.getStyleClass().add("ar-seg-btn-active");
         }
 
         openHandCheck.setSelected(openHandSwipe);
@@ -90,18 +70,12 @@ public final class ModeSelectorView extends VBox {
         openHandCheck.setManaged(isSwipe);
 
         if (isSwipe) {
-            explanationLabel.setText(
-                    "Classic 2048 rules: slide all tiles together with a directional swipe. "
-                            + "Matching tiles merge once per move.");
             hintLabel.setText(
-                    "Hand: Pinch & swipe" + (openHandSwipe ? " (or quick flick)" : "")
+                    "Hand: Pinch & swipe" + (openHandSwipe ? " (or flick)" : "")
                             + " · Keys: Arrows / WASD · Z = Undo · R = Restart");
         } else {
-            explanationLabel.setText(
-                    "Custom mode inspired by 2048: pinch any tile, drag it into an empty "
-                            + "or matching neighbor cell, and release.");
             hintLabel.setText(
-                    "Hand: Point, pinch, drag 1 cell, release · Mouse: Click & drag · Keys: Arrows / WASD");
+                    "Hand: Point, pinch a tile, drag 1 cell, release · Mouse: Click & drag");
         }
     }
 }

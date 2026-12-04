@@ -32,13 +32,13 @@ public final class HandCursorOverlay extends Canvas {
         }
 
         if (state == GestureState.DRAGGING) {
-            gc.setFill(Color.rgb(76, 140, 74, 0.16));
+            gc.setFill(Color.rgb(90, 216, 106, 0.22));
             gc.fillOval(anchorX - 5, anchorY - 5, 10, 10);
 
             gc.save();
             gc.setLineDashes(5, 4);
-            gc.setLineWidth(2);
-            gc.setStroke(Color.rgb(76, 140, 74, 0.72));
+            gc.setLineWidth(2.2);
+            gc.setStroke(Color.rgb(90, 216, 106, 0.85));
             gc.strokeLine(anchorX, anchorY, cursorX, cursorY);
             gc.restore();
         }
@@ -50,19 +50,24 @@ public final class HandCursorOverlay extends Canvas {
         boolean pinchActive = state == GestureState.PINCHING || state == GestureState.DRAGGING;
         boolean released = state == GestureState.RELEASED;
 
-        double baseRadius = pinchActive ? 11.0 : (released ? 17.0 : 15.0 - closeness * 3.0);
+        double baseRadius = pinchActive ? 11.5 : (released ? 17.5 : 15.5 - closeness * 3.0);
         Color strokeColor = pinchActive
-                ? Color.rgb(76, 140, 74, 0.90)
-                : (released ? Color.rgb(180, 120, 60, 0.75) : Color.rgb(119, 110, 101, 0.78));
+                ? Color.rgb(90, 216, 106, 0.95)
+                : (released ? Color.rgb(245, 185, 66, 0.90) : Color.rgb(255, 255, 255, 0.90));
         Color fillColor = pinchActive
-                ? Color.rgb(76, 140, 74, 0.18)
-                : Color.rgb(119, 110, 101, 0.10);
+                ? Color.rgb(90, 216, 106, 0.22)
+                : Color.rgb(255, 255, 255, 0.12);
 
         gc.setFill(fillColor);
         gc.fillOval(cursorX - baseRadius, cursorY - baseRadius, baseRadius * 2, baseRadius * 2);
 
+        // Dark outer halo ensures cursor legibility over bright camera backgrounds
+        gc.setStroke(Color.rgb(0, 0, 0, 0.45));
+        gc.setLineWidth(pinchActive ? 4.0 : 3.4);
+        gc.strokeOval(cursorX - baseRadius, cursorY - baseRadius, baseRadius * 2, baseRadius * 2);
+
         gc.setStroke(strokeColor);
-        gc.setLineWidth(pinchActive ? 2.4 : 1.8);
+        gc.setLineWidth(pinchActive ? 2.4 : 1.9);
         gc.strokeOval(cursorX - baseRadius, cursorY - baseRadius, baseRadius * 2, baseRadius * 2);
 
         double dotR = pinchActive ? 3.5 : 2.8;

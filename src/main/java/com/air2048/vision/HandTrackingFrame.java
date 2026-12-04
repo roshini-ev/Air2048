@@ -7,8 +7,11 @@ public record HandTrackingFrame(
         byte[] bgraPixels,
         int width,
         int height,
+        boolean hasNewPreview,
         boolean hasHand,
         List<HandPoint> landmarks,
         double pinchDistance,
-        int fps
+        int captureFps,
+        long captureTimestampNs,
+        double inferenceMs
 ) {}
