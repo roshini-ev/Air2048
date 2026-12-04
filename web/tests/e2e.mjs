@@ -53,8 +53,14 @@ function startStaticServer(mountPrefix = '/') {
 }
 
 async function runTests() {
-  const mountPrefix = process.env.E2E_MOUNT_PREFIX || '/';
-  const { server, url } = await startStaticServer(mountPrefix);
+  const targetUrl = process.env.E2E_TARGET_URL;
+  let server = null;
+  let url = targetUrl;
+  if (!url) {
+    const started = await startStaticServer(process.env.E2E_MOUNT_PREFIX || '/');
+    server = started.server;
+    url = started.url;
+  }
   const gpuErrors = [];
 
   // Browser 1: Desktop + Mobile + Camera Denied
@@ -150,7 +156,8 @@ async function runTests() {
     await mPage.locator('#camera-toggle-btn').click();
     await mPage.waitForFunction(
       () => document.getElementById('camera-badge')?.textContent === 'Denied',
-      { timeout: 5000 }
+      null,
+      { timeout: 10000 }
     );
     // Game still responds after denied camera
     await mPage.keyboard.press('ArrowDown');
@@ -189,7 +196,8 @@ async function runTests() {
           const t = document.getElementById('camera-badge')?.textContent;
           return t === 'Ready' || t === 'Unavailable';
         },
-        { timeout: 25000 }
+        null,
+        { timeout: 60000 }
       );
       const badge = await cPage.locator('#camera-badge').textContent();
       console.log('Fake webcam + MediaPipe badge:', badge);
@@ -200,7 +208,8 @@ async function runTests() {
       await cPage.locator('#camera-toggle-btn').click();
       await cPage.waitForFunction(
         () => document.getElementById('camera-badge')?.textContent === 'Off',
-        { timeout: 5000 }
+        null,
+        { timeout: 10000 }
       );
       await camCtx.close();
     } finally {
@@ -210,7 +219,7 @@ async function runTests() {
     console.log('ALL BROWSER E2E TESTS PASSED!');
   } finally {
     await browser.close();
-    server.close();
+    if (server) server.close();
   }
 }
 
